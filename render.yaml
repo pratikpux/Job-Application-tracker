@@ -1,0 +1,47 @@
+services:
+  # Backend API Service
+  - type: web
+    name: job-tracker-backend
+    env: python
+    buildCommand: |
+      cd backend
+      pip install -r requirements.txt
+      python -m spacy download en_core_web_sm
+    startCommand: |
+      cd backend
+      uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: MONGODB_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+    disk:
+      name: uploads
+      mountPath: /tmp/uploads
+      sizeGB: 1
+
+  # Frontend Static Site
+  - type: web
+    name: job-tracker-frontend
+    env: static
+    buildCommand: npm run build
+    staticPublishPath: ./out
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: job-tracker-backend
+          property: host
+      - key: NODE_ENV
+        value: production
+
+databases:
+  # MongoDB Database (if using Render's managed MongoDB)
+  - name: job-tracker-db
+    databaseName: jobtracker
+    user: jobtracker_user
